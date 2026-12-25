@@ -78,7 +78,7 @@ $('gf').onsubmit = e => {
   if (!p) return $('err').textContent = 'Ese nombre no está en la lista. Escríbelo como te lo enviaron.';
   $('gate').hidden = true;
   $('title').textContent = '¡Feliz Navidad, ' + p[0] + '!';
-  $('msg').textContent = p[1];
+  $('msg').textContent = p[1] || $('text').defaultValue;
   $('from').textContent = p[2] ? 'Con cariño, ' + p[2] : '';
   start = performance.now();
   setTimeout(() => $('card').hidden = false, calm ? 300 : 8000);
@@ -95,7 +95,8 @@ $('mf').onsubmit = e => {
   const n = $('name').value.trim();
   if (!n) return;
   list = list.filter(x => norm(x[0]) !== norm(n));
-  list.push([n, $('text').value.trim(), $('sender').value.trim()]);
+  const m = $('text').value.trim();
+  list.push([n, m === $('text').defaultValue.trim() ? '' : m, $('sender').value.trim()]);
   link = location.href.split('#')[0] + '#' + enc(list);
   $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(n + ', te dejé una sorpresa 🎄 Ábrela y escribe tu nombre: ' + link);
   $('share').hidden = false;
