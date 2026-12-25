@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Una sorpresa de Navidad 🎄</title>
+<link href="https://fonts.googleapis.com/css2?family=Lobster+Two:wght@700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 55%,#1d4a52,#06122b 75%) fixed;color:#fff;font:16px Nunito,system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+section{position:relative;max-width:420px;margin:0 auto;padding:20px}
+section[hidden]{display:none}
+h1,h2{font-family:"Lobster Two",cursive;text-align:center;color:#ffd77a;margin:12px 0}
+.panel{background:#081a30e8;border:1px solid #ffd77a55;border-radius:18px;padding:18px}
+input,textarea,button,.btn{width:100%;font:inherit;border-radius:10px;padding:12px;margin:6px 0;border:1px solid #ffffff44}
+input,textarea{background:#fff;color:#10203a}
+button,.btn{display:block;text-align:center;text-decoration:none;cursor:pointer;background:#c8323c;color:#fff;font-weight:700}
+.sec{background:transparent}
+.wa{background:#128c4a}
+p{line-height:1.5;overflow-wrap:anywhere}
+#card{position:fixed;left:0;right:0;bottom:0;max-height:75vh;overflow:auto;animation:up .8s ease}
+@keyframes up{from{transform:translateY(100%)}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<section id="gate" hidden>
+  <h1>Tienes una sorpresa de Navidad</h1>
+  <form class="panel" id="gf">
+    <input id="who" placeholder="Escribe tu nombre" required>
+    <button>Abrir mi sorpresa</button>
+    <p id="err" role="alert"></p>
+  </form>
+</section>
+
+<section id="card" hidden>
+  <div class="panel">
+    <h2 id="title"></h2>
+    <p id="msg"></p>
+    <p id="from"></p>
+    <button id="more">Felicitar a alguien más</button>
+    <button class="sec" id="see">Ver el árbol</button>
+  </div>
+</section>
+
+<section id="make" hidden>
+  <h1>Crea tu felicitación de Navidad</h1>
+  <form class="panel" id="mf">
+    <input id="name" placeholder="Nombre de quien la recibe" maxlength="40" required>
+    <textarea id="text" rows="4" placeholder="Tu mensaje de Navidad" maxlength="400" required>Que esta Navidad te llene de alegría, salud y momentos bonitos con los que más quieres. ¡Un abrazo grande! 🎄</textarea>
+    <input id="sender" placeholder="Tu nombre" maxlength="40">
+    <button>Agregar y crear enlace</button>
+    <p id="list"></p>
+    <div id="share" hidden>
+      <a class="btn wa" id="wa" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+      <button type="button" class="sec" id="copy">Copiar enlace</button>
+    </div>
+  </form>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');
+const enc = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const dec = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0))));
+
+let list = [], link = '';
+try { if (location.hash) list = dec(location.hash.slice(1)); } catch (e) { list = []; }
+$(list.length ? 'gate' : 'make').hidden = false;
+const showList = () => $('list').textContent = list.length ? 'En el enlace: ' + list.map(x => x[0]).join(', ') : '';
+showList();
+
+$('gf').onsubmit = e => {
+  e.preventDefault();
+  const p = list.find(x => norm(x[0]) === norm($('who').value));
+  if (!p) return $('err').textContent = 'Ese nombre no está en la lista. Escríbelo como te lo enviaron.';
+  $('gate').hidden = true;
+  $('title').textContent = '¡Feliz Navidad, ' + p[0] + '!';
+  $('msg').textContent = p[1];
+  $('from').textContent = p[2] ? 'Con cariño, ' + p[2] : '';
+  start = performance.now();
+  setTimeout(() => $('card').hidden = false, calm ? 300 : 8000);
+};
+$('see').onclick = () => {
+  $('card').hidden = true;
+  setTimeout(() => $('card').hidden = false, 5000);
+};
+$('more').onclick = () => {
+  $('card').remove(); $('make').hidden = false; showList(); scrollTo(0,0);
+};
+$('mf').onsubmit = e => {
+  e.preventDefault();
+  const n = $('name').value.trim();
+  if (!n) return;
+  list = list.filter(x => norm(x[0]) !== norm(n));
+  list.push([n, $('text').value.trim(), $('sender').value.trim()]);
+  link = location.href.split('#')[0] + '#' + enc(list);
+  $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(n + ', te dejé una sorpresa 🎄 Ábrela y escribe tu nombre: ' + link);
+  $('share').hidden = false;
+  $('copy').textContent = 'Copiar enlace';
+  showList();
+};
+$('copy').onclick = () => navigator.clipboard.writeText(link)
+  .then(() => $('copy').textContent = 'Enlace copiado')
+  .catch(() => prompt('Copia el enlace:', link));
+
+// Árbol 3D: cada pieza tiene su momento de aparición según la altura
+const cv = $('c'), g = cv.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let start = null, W, H;
+const size = () => { const d = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W*d; cv.height = H*d; g.setTransform(d,0,0,d,0,0); };
+addEventListener('resize', size); size();
+
+const parts = [], R = Math.random, TAU = Math.PI*2;
+const add = (type, h, a, r, color, t) => parts.push({type,h,a,r,color,t});
+for (let i = 0; i < 2400; i++) {
+  const h = 1 - Math.sqrt(R());
+  add(0, h, R()*TAU, (1-h)*(.45+.55*R()) + .02, `hsl(${140+R()*25},55%,${18+R()*25}%)`, h*4.5 + R()*.5);
+}
+for (let i = 0; i < 260; i++) { const p = i/260; add(1, p*.95, p*TAU*6.5, (1-p*.95)+.06, '#ffd86b', 1+p*5); }
+for (let i = 0; i < 55; i++) { const h = R()*.85; add(2, h, R()*TAU, (1-h)*1.02, ['#e8403a','#ffb52e','#f4f4f4'][i%3], 3+h*3+R()); }
+const snow = Array.from({length:140}, () => [R(), R(), .5+R()*1.8]);
+
+function frame(now) {
+  g.clearRect(0,0,W,H);
+  g.fillStyle = '#fff';
+  for (const [x,y,s] of snow) g.fillRect((x*W + Math.sin(now/1500+y*9)*12), (y*H + (calm ? 0 : now*s/60)) % H, s, s);
+  if (start !== null) {
+    const t = calm ? 20 : (now-start)/1000, rot = calm ? 0 : now/4000;
+    const S = Math.min(W*.42, H*.28), base = H*.72;
+    const vis = [];
+    for (const p of parts) {
+      const k = Math.min(1, (t-p.t)/.8);
+      if (k <= 0) continue;
+      const a = p.a + rot, r = p.r*S*k, z = Math.cos(a)*r;
+      vis.push({p, k, z, a, x: W/2 + Math.sin(a)*r, y: base - p.h*S*2.1 + z*.22});
+    }
+    vis.sort((a,b) => a.z - b.z);
+    for (const {p,k,x,y,a} of vis) {
+      g.fillStyle = g.strokeStyle = p.color;
+      g.beginPath();
+      if (p.type === 0) {
+        g.lineWidth = 1.4;
+        g.moveTo(x,y); g.lineTo(x + Math.sin(a)*S*.09*k, y + S*.05*k); g.stroke();
+      } else {
+        const rad = p.type === 1 ? S*.012*(1+.4*Math.sin(now/200+p.a)) : S*.038*k;
+        g.shadowColor = p.color; g.shadowBlur = p.type === 1 ? 10 : 3;
+        g.arc(x,y,rad,0,TAU); g.fill(); g.shadowBlur = 0;
+      }
+    }
+    if (t > 6.5) {
+      const r = S*.12*Math.min(1,t-6.5), y = base - S*2.1;
+      g.fillStyle = g.shadowColor = '#ffe27a'; g.shadowBlur = 25; g.beginPath();
+      for (let i = 0; i < 10; i++) { const a = i*Math.PI/5, q = i%2 ? r*.45 : r; g.lineTo(W/2+Math.sin(a)*q, y-Math.cos(a)*q); }
+      g.fill(); g.shadowBlur = 0;
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
